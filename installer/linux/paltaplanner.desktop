@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=PaltaPlanner
+Comment=Organiza tareas, metas, contenido y finanzas
+Exec=PaltaPlanner
+Icon=paltaplanner
+Terminal=false
+Categories=Office;Utility;
+StartupWMClass=PaltaPlanner

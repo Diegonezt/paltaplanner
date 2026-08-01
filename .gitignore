@@ -1,0 +1,36 @@
+# Entorno virtual
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Compilación
+build/
+dist/
+*.spec
+
+# Base de datos
+*.db
+*.sqlite
+*.sqlite3
+
+# Cachés
+.pytest_cache/
+.mypy_cache/
+
+# IDEs
+.vscode/
+.idea/
+
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Archivos temporales
+*.tmp

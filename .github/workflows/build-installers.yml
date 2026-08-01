@@ -1,0 +1,213 @@
+name: Construir PaltaPlanner
+
+on:
+  workflow_dispatch:
+
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+
+    strategy:
+      fail-fast: false
+
+      matrix:
+        include:
+          - name: Windows x64
+            os: windows-2022
+            kind: windows
+            artifact_name: PaltaPlanner-Windows-x64
+            artifact_path: release/PaltaPlanner-Setup-Windows-x64.exe
+
+          - name: Linux x64
+            os: ubuntu-22.04
+            kind: linux
+            artifact_name: PaltaPlanner-Linux-x64
+            artifact_path: release/PaltaPlanner-Linux-x86_64.AppImage
+
+          - name: macOS Apple Silicon
+            os: macos-15
+            kind: mac-arm64
+            artifact_name: PaltaPlanner-macOS-arm64
+            artifact_path: release/PaltaPlanner-macOS-arm64.dmg
+
+          - name: macOS Intel
+            os: macos-15-intel
+            kind: mac-x64
+            artifact_name: PaltaPlanner-macOS-x64
+            artifact_path: release/PaltaPlanner-macOS-x64.dmg
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Descargar proyecto
+        uses: actions/checkout@v6
+
+      - name: Configurar Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Instalar dependencias
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-build.txt
+
+      - name: Crear iconos
+        shell: bash
+        run: |
+          python tools/create_icons.py
+
+      - name: Construir aplicación
+        shell: bash
+        run: |
+          pyinstaller \
+            --noconfirm \
+            --clean \
+            PaltaPlanner.spec
+
+      # ========================================
+      # Windows
+      # ========================================
+
+      - name: Crear instalador de Windows
+        if: matrix.kind == 'windows'
+        shell: pwsh
+        run: |
+          New-Item `
+            -ItemType Directory `
+            -Force `
+            -Path release |
+            Out-Null
+
+          choco install `
+            innosetup `
+            --yes `
+            --no-progress
+
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" `
+            "installer\windows\PaltaPlanner.iss"
+
+      # ========================================
+      # Linux
+      # ========================================
+
+      - name: Crear AppImage
+        if: matrix.kind == 'linux'
+        shell: bash
+        run: |
+          mkdir -p release
+
+          mkdir -p \
+            AppDir/usr/bin/PaltaPlanner
+
+          mkdir -p \
+            AppDir/usr/share/applications
+
+          mkdir -p \
+            AppDir/usr/share/icons/hicolor/512x512/apps
+
+          cp -a \
+            dist/PaltaPlanner/. \
+            AppDir/usr/bin/PaltaPlanner/
+
+          cp \
+            installer/linux/AppRun \
+            AppDir/AppRun
+
+          chmod +x \
+            AppDir/AppRun
+
+          cp \
+            installer/linux/paltaplanner.desktop \
+            AppDir/paltaplanner.desktop
+
+          cp \
+            installer/linux/paltaplanner.desktop \
+            AppDir/usr/share/applications/paltaplanner.desktop
+
+          cp \
+            assets/paltabyte.png \
+            AppDir/paltaplanner.png
+
+          cp \
+            assets/paltabyte.png \
+            AppDir/usr/share/icons/hicolor/512x512/apps/paltaplanner.png
+
+          curl \
+            -L \
+            -o appimagetool.AppImage \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+
+          chmod +x \
+            appimagetool.AppImage
+
+          APPIMAGE_EXTRACT_AND_RUN=1 \
+          ARCH=x86_64 \
+          ./appimagetool.AppImage \
+            AppDir \
+            release/PaltaPlanner-Linux-x86_64.AppImage
+
+      # ========================================
+      # macOS
+      # ========================================
+
+      - name: Crear DMG Apple Silicon
+        if: matrix.kind == 'mac-arm64'
+        shell: bash
+        run: |
+          mkdir -p release
+          mkdir -p dmg-content
+
+          cp -R \
+            dist/PaltaPlanner.app \
+            dmg-content/
+
+          ln -s \
+            /Applications \
+            dmg-content/Applications
+
+          hdiutil create \
+            -volname "PaltaPlanner" \
+            -srcfolder dmg-content \
+            -ov \
+            -format UDZO \
+            release/PaltaPlanner-macOS-arm64.dmg
+
+      - name: Crear DMG Intel
+        if: matrix.kind == 'mac-x64'
+        shell: bash
+        run: |
+          mkdir -p release
+          mkdir -p dmg-content
+
+          cp -R \
+            dist/PaltaPlanner.app \
+            dmg-content/
+
+          ln -s \
+            /Applications \
+            dmg-content/Applications
+
+          hdiutil create \
+            -volname "PaltaPlanner" \
+            -srcfolder dmg-content \
+            -ov \
+            -format UDZO \
+            release/PaltaPlanner-macOS-x64.dmg
+
+      # ========================================
+      # Guardar resultado
+      # ========================================
+
+      - name: Subir instalador
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: ${{ matrix.artifact_path }}
+          if-no-files-found: error
