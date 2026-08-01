@@ -10,7 +10,7 @@ __pycache__/
 # Compilación
 build/
 dist/
-*.spec
+
 
 # Base de datos
 *.db
